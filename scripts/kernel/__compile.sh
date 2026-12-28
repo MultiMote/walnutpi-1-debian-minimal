@@ -20,6 +20,15 @@ compile_kernel() {
     fi
     
     cd $SOURCE_kernel
+
+    # The vendor 6.1.31 tree ships the newer OPP config API, while this driver
+    # still calls the removed dev_pm_opp_set_prop_name() interface.
+    local OPP_PATCH="${PATH_PROJECT_DIR:-${ROOT_DIR}}/scripts/kernel/patches/0001-cpufreq-sun50i-use-dev_pm_opp_set_config.patch"
+    if grep -q "dev_pm_opp_set_prop_name" drivers/cpufreq/sun50i-cpufreq-nvmem.c; then
+        run_status "patch sun50i-cpufreq OPP API" patch -p1 -N < "$OPP_PATCH"
+        exit_if_last_error
+    fi
+
     # Pass an empty LOCALVERSION to suppress the scm suffix from scripts/setlocalversion (-g<hash>/-dirty/+)
     export LOCALVERSION=
     if [ ! -f .scmversion ]; then
