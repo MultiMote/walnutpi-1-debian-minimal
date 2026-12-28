@@ -1,0 +1,415 @@
+#!/bin/bash
+
+# kernel/deb directory path (formerly PATH_KERNEL_ASSET in __path.sh, used only by this file)
+readonly KERNEL_DEB_DIR="${PATH_PROJECT_DIR}/scripts/kernel/deb"
+
+# Create a temporary package directory
+# Parameters:
+# $1 - name: package name
+# $2 - PATH_TMP: temporary path
+# $3 - LINUX_CONFIG: kernel configuration
+# $4 - LINUX_BRANCH: kernel branch
+_gen_tmp_package_dir() {
+    local name=$1
+    local PATH_TMP=$2
+    local LINUX_CONFIG=$3
+    local LINUX_BRANCH=$4
+
+    local TMP_KERNEL_DEB="${PATH_TMP}/${name}-${LINUX_CONFIG}_${LINUX_BRANCH}"
+    if [[ -d $TMP_KERNEL_DEB ]]; then
+        rm -r "$TMP_KERNEL_DEB"
+    fi
+    echo "$TMP_KERNEL_DEB"
+}
+
+# Fill in the control file and generate the deb package in the output path
+# Parameters:
+# $1 - path_package: package path
+# $2 - part_name: part name
+# $3 - package_desc: package description
+# $4 - BOARD_MODEL: board model
+# $5 - LINUX_BRANCH: kernel branch
+# $6 - CHIP_ARCH: chip architecture
+# $7 - PATH_PROJECT_DIR: project path
+# $8 - SOURCE_kernel: kernel source path
+# $9 - OUTDIR_kernel_package: kernel package output directory
+_pack_as_kernel_deb() {
+    local path_package=$1
+    local part_name=$2
+    local package_desc=$3
+    local BOARD_MODEL=$4
+    local LINUX_BRANCH=$5
+    local CHIP_ARCH=$6
+    local PATH_PROJECT_DIR=$7
+    local SOURCE_kernel=$8
+    local OUTDIR_kernel_package=$9
+
+    local PACKAGE_IMAGE_NAME="linux-image-${BOARD_MODEL}-${LINUX_BRANCH}"
+    local DEB_IMAGE_NAME="${PACKAGE_IMAGE_NAME}_1.0.0_all.deb"
+
+    local package_name="$part_name-${BOARD_MODEL}-${LINUX_BRANCH}"
+    local control_file="$path_package/DEBIAN/control"
+
+    if [ ! -d "$path_package/DEBIAN" ]; then
+        mkdir -p "$path_package/DEBIAN"
+    fi
+
+    # Count commits in the linux project since the first commit of this build project and use that count as the deb package version
+    cd "$PATH_PROJECT_DIR"
+    git config --global --add safe.directory "$PATH_PROJECT_DIR"
+    local build_commit_time=$(git log --reverse --pretty=format:"%ad" --date=format:'%Y-%m-%d' | head -n 1)
+    cd "$SOURCE_kernel"
+    git config --global --add safe.directory "$SOURCE_kernel"
+    local git_log=$(git log --since="$build_commit_time" --oneline)
+    local commit_count=$(echo "$git_log" | wc -l)
+    local deb_version="1.$commit_count.0"
+    echo "deb_version: $deb_version"
+    cd "$path_package"
+    local size=$(du -sk --exclude=DEBIAN . | cut -f1)
+
+    cat <<EOF >"$control_file"
+Package: ${package_name}
+Description: ${package_desc}
+Maintainer: walnutpi-build
+Version: ${deb_version}
+Section: free
+Priority: optional
+Installed-Size: ${size}
+Architecture: all
+EOF
+    local DEB_IMAGE_NAME="${package_name}_${deb_version}_${CHIP_ARCH}.deb"
+    run_status "Creating deb package ${DEB_IMAGE_NAME}" dpkg-deb -Zgzip -b "$path_package" "${OUTDIR_kernel_package}/${DEB_IMAGE_NAME}"
+}
+
+# Package the kernel image
+# Parameters:
+# $1 - PATH_PROJECT_DIR: absolute project path
+# $2 - SOURCE_kernel: kernel source path
+# $3 - CHIP_ARCH: chip architecture
+# $4 - PATH_TMP: temporary path
+# $5 - LINUX_CONFIG: kernel configuration
+# $6 - LINUX_BRANCH: kernel branch
+# $7 - BOARD_NAME: board name
+# $8 - OUTDIR_kernel_package: kernel package output directory
+pack_kernel_Image() {
+    local PATH_PROJECT_DIR=$1
+    local SOURCE_kernel=$2
+    local CHIP_ARCH=$3
+    local PATH_TMP=$4
+    local LINUX_CONFIG=$5
+    local LINUX_BRANCH=$6
+    local BOARD_NAME=$7
+    local OUTDIR_kernel_package=$8
+
+    local part_name="kernel-image"
+    local TMP_KERNEL_DEB=$(_gen_tmp_package_dir "$part_name" "$PATH_TMP" "$LINUX_CONFIG" "$LINUX_BRANCH")
+
+    local path_board_tmp_boot="/tmp-boot/Image"
+    local path_tmp_boot="${TMP_KERNEL_DEB}${path_board_tmp_boot}"
+    mkdir -p "$path_tmp_boot"
+
+
+    cp "${SOURCE_kernel}/.config" "$path_tmp_boot/config-$(get_linux_version "$SOURCE_kernel")"
+    cd "$SOURCE_kernel"
+    if [ $CHIP_ARCH == "riscv64" ]; then
+        CHIP_ARCH="riscv"
+    fi
+    run_status "export Image" cp "${SOURCE_kernel}/arch/${CHIP_ARCH}/boot/Image" "$path_tmp_boot"
+
+    if [ ! -d "$TMP_KERNEL_DEB/DEBIAN" ]; then
+        mkdir -p "$TMP_KERNEL_DEB/DEBIAN"
+    fi
+    cp "${KERNEL_DEB_DIR}/image-postinst.sh" "$TMP_KERNEL_DEB/DEBIAN/postinst"
+    chmod 755 "$TMP_KERNEL_DEB/DEBIAN/postinst"
+    
+    _pack_as_kernel_deb "$TMP_KERNEL_DEB" "$part_name" "linux kernel image file" \
+        "$BOARD_NAME" "$LINUX_BRANCH" "$CHIP_ARCH" "$PATH_PROJECT_DIR" "$SOURCE_kernel" "$OUTDIR_kernel_package"
+}
+
+# Package the device tree
+# Parameters:
+# $1 - PATH_PROJECT_DIR: absolute project path
+# $2 - SOURCE_kernel: kernel source path
+# $3 - CHIP_ARCH: chip architecture
+# $4 - PATH_TMP: temporary path
+# $5 - LINUX_CONFIG: kernel configuration
+# $6 - LINUX_BRANCH: kernel branch
+# $7 - BOARD_NAME: board name
+# $8 - OUTDIR_kernel_package: kernel package output directory
+pack_kernel_dtb() {
+    local PATH_PROJECT_DIR=$1
+    local SOURCE_kernel=$2
+    local CHIP_ARCH=$3
+    local PATH_TMP=$4
+    local LINUX_CONFIG=$5
+    local LINUX_BRANCH=$6
+    local BOARD_NAME=$7
+    local OUTDIR_kernel_package=$8
+
+    local part_name="kernel-dtb"
+    local TMP_KERNEL_DEB=$(_gen_tmp_package_dir "$part_name" "$PATH_TMP" "$LINUX_CONFIG" "$LINUX_BRANCH")
+
+    local path_board_tmp_boot="/tmp-boot/dtb"
+    local path_tmp_boot="${TMP_KERNEL_DEB}${path_board_tmp_boot}"
+    mkdir -p "$path_tmp_boot"
+
+    if [ $CHIP_ARCH == "riscv64" ]; then
+        CHIP_ARCH="riscv"
+    fi
+
+    cd "$SOURCE_kernel"
+    run_status "export device-tree" make dtbs_install INSTALL_DTBS_PATH="$path_tmp_boot" ARCH="$CHIP_ARCH"
+
+    # After exporting the device tree, a path like allwinner/.dtb is generated; move the dtb files out of it
+    local folder_name=$(ls -d "$path_tmp_boot"/*/ | head -n 1)
+    cp -r "${folder_name}"* "$path_tmp_boot"
+    rm -r "$folder_name"
+
+    if [ ! -d "$TMP_KERNEL_DEB/DEBIAN" ]; then
+        mkdir -p "$TMP_KERNEL_DEB/DEBIAN"
+    fi
+    cp "${KERNEL_DEB_DIR}/dtb-postinst.sh" "$TMP_KERNEL_DEB/DEBIAN/postinst"
+    chmod 755 "$TMP_KERNEL_DEB/DEBIAN/postinst"
+    cp "${KERNEL_DEB_DIR}/dtb-prerm.sh" "$TMP_KERNEL_DEB/DEBIAN/prerm"
+    chmod 755 "$TMP_KERNEL_DEB/DEBIAN/prerm"
+    _pack_as_kernel_deb "$TMP_KERNEL_DEB" "$part_name" "linux kernel dtb files" \
+        "$BOARD_NAME" "$LINUX_BRANCH" "$CHIP_ARCH" "$PATH_PROJECT_DIR" "$SOURCE_kernel" "$OUTDIR_kernel_package"
+}
+
+# Package kernel modules
+# Parameters:
+# $1 - PATH_PROJECT_DIR: absolute project path
+# $2 - SOURCE_kernel: kernel source path
+# $3 - CHIP_ARCH: chip architecture
+# $4 - PATH_TMP: temporary path
+# $5 - LINUX_CONFIG: kernel configuration
+# $6 - LINUX_BRANCH: kernel branch
+# $7 - BOARD_NAME: board name
+# $8 - OUTDIR_kernel_package: kernel package output directory
+# $9 - create_dir: function to create a directory
+pack_kernel_modules() {
+    local PATH_PROJECT_DIR=$1
+    local SOURCE_kernel=$2
+    local CHIP_ARCH=$3
+    local PATH_TMP=$4
+    local LINUX_CONFIG=$5
+    local LINUX_BRANCH=$6
+    local BOARD_NAME=$7
+    local OUTDIR_kernel_package=$8
+    local create_dir=$9
+
+    local part_name="kernel-modules"
+    local TMP_KERNEL_DEB=$(_gen_tmp_package_dir "$part_name" "$PATH_TMP" "$LINUX_CONFIG" "$LINUX_BRANCH")
+
+    if [ $CHIP_ARCH == "riscv64" ]; then
+        CHIP_ARCH="riscv"
+    fi
+
+    cd "$SOURCE_kernel"
+    run_status "export modules" make modules_install INSTALL_MOD_PATH="$TMP_KERNEL_DEB" ARCH="$CHIP_ARCH"
+    if [ -d bsp/modules/gpu ]; then
+        export srctree=$(pwd)
+        run_status "export bsp modules" make modules_install INSTALL_MOD_PATH="$TMP_KERNEL_DEB/" ARCH="$CHIP_ARCH" -C bsp/modules/gpu M=bsp/modules/gpu
+    fi
+    if [ "x$SOURCE_kernel/*ko" != "x" ]; then
+        cp $SOURCE_kernel/*.ko "$TMP_KERNEL_DEB/lib/modules/$(get_linux_version "$SOURCE_kernel")/kernel/"
+    fi
+    for dir in "$TMP_KERNEL_DEB"/lib/modules/*/; do
+        # This build folder points to an absolute source path and must be removed
+        if [ -d "${dir}build" ]; then
+            rm -rf "${dir}build"
+        fi
+        # This source folder points to an absolute source path and must be removed
+        if [ -d "${dir}source" ]; then
+            rm -rf "${dir}source"
+        fi
+    done
+    local postinst_file="$TMP_KERNEL_DEB/DEBIAN/postinst"
+    if [ ! -d "$TMP_KERNEL_DEB/DEBIAN" ]; then
+        mkdir -p "$TMP_KERNEL_DEB/DEBIAN"
+    fi
+    cat <<EOF >"$postinst_file"
+#!/bin/sh
+case "\$1" in
+    configure)
+        echo "update modules"
+        depmod
+        ;;
+    abort-upgrade|abort-remove|abort-deconfigure)
+        # Rollback operation
+        ;;
+
+esac
+exit 0
+EOF
+    chmod 755 "$postinst_file"
+
+    _pack_as_kernel_deb "$TMP_KERNEL_DEB" "$part_name" "linux kernel modules" \
+        "$BOARD_NAME" "$LINUX_BRANCH" "$CHIP_ARCH" "$PATH_PROJECT_DIR" "$SOURCE_kernel" "$OUTDIR_kernel_package"
+}
+
+# Generate kernel headers
+# Parameters:
+# $1 - tmpdir: temporary directory
+# $2 - arch: architecture
+# $3 - LINUX_GIT: kernel Git URL
+# $4 - LINUX_BRANCH: kernel branch
+# $5 - LINUX_CONFIG: kernel configuration
+# $6 - TOOLCHAIN_FILE_NAME: toolchain file name
+# $7 - TOOLCHAIN_NAME_IN_APT: toolchain name in APT
+generate_kernel_headers() {
+    local tmpdir=$1
+    local arch=$2
+    local LINUX_GIT=$3
+    local LINUX_BRANCH=$4
+    local LINUX_CONFIG=$5
+    local TOOLCHAIN_FILE_NAME=$6
+    local TOOLCHAIN_NAME_IN_APT=$7
+
+    local version=$(get_linux_version .)
+
+    local destdir="$tmpdir/usr/src/linux-headers-$version"
+    create_dir "$destdir"
+    if [ -d debian ]; then
+        rm -rf debian
+    fi
+    create_dir debian
+
+    local configobj=CONFIG_OBJTOOL
+    is_enabled() {
+        grep -q "^$1=y" include/config/auto.conf
+    }
+    # Collect source files
+    (
+        find . -name Makefile\* -o -name Kconfig\* -o -name \*.pl -o -name \*.mk
+        find arch/*/include include scripts -type f -o -type l
+        find security/*/include -type f
+        find "arch/$arch" -name module.lds -o -name Kbuild.platforms -o -name Platform
+        find $(find "arch/$arch" -name include -o -name scripts -o -name tools -type d) -type f
+    ) >debian/hdrsrcfiles
+
+    {
+        # This affects arch/x86
+        if is_enabled $configobj; then
+            #	echo tools/objtool/objtool
+            find tools/objtool -type f -executable
+        fi
+
+        find "arch/$arch/include" Module.symvers include scripts -type f
+
+        if is_enabled CONFIG_GCC_PLUGINS; then
+            find scripts/gcc-plugins -name \*.so -o -name gcc-common.h
+        fi
+        find tools/ -name "*e_byteshift.h"
+    } >debian/hdrobjfiles
+
+    # Check files starting with scripts and remove those written in .gitignore
+    process_file() {
+        local input_file="$1"
+        local temp_file=$(mktemp)
+
+        while IFS= read -r line; do
+            if [[ $line == scripts* ]]; then
+                if ! git check-ignore -q "$line"; then
+                    echo "$line" >>"$temp_file"
+                fi
+            else
+                echo "$line" >>"$temp_file"
+            fi
+        done <"$input_file"
+
+        cat "$temp_file" >"$input_file"
+    }
+    process_file debian/hdrsrcfiles
+    process_file debian/hdrobjfiles
+    echo "scripts/module.lds" >>debian/hdrsrcfiles
+
+    tar -c -f - -C ./ -T debian/hdrsrcfiles | tar -xf - -C "$destdir"
+    tar -c -f - -T debian/hdrobjfiles | tar -xf - -C "$destdir"
+
+    # copy .config manually to be where it's expected to be
+    create_dir "$tmpdir/DEBIAN"
+    [[ ! -f $tmpdir/DEBIAN/postinst ]] && touch "$tmpdir/DEBIAN/postinst"
+
+    # expand headers-postinst template with build-time variables
+    sed \
+        -e "s|\${version}|$version|g" \
+        -e "s|\${arch}|$arch|g" \
+        -e "s|\${LINUX_GIT}|$LINUX_GIT|g" \
+        -e "s|\${LINUX_BRANCH}|$LINUX_BRANCH|g" \
+        -e "s|\${LINUX_CONFIG}|$LINUX_CONFIG|g" \
+        -e "s|\${TOOLCHAIN_FILE_NAME}|$TOOLCHAIN_FILE_NAME|g" \
+        -e "s|\${TOOLCHAIN_NAME_IN_APT}|$TOOLCHAIN_NAME_IN_APT|g" \
+        "${KERNEL_DEB_DIR}/headers-postinst.sh" \
+        >"$tmpdir/DEBIAN/postinst"
+    chmod +x "$tmpdir/DEBIAN/postinst"
+
+    sed "s|\${version}|$version|g" \
+        "${KERNEL_DEB_DIR}/headers-postrm.sh" \
+        >"$tmpdir/DEBIAN/postrm"
+    chmod +x "$tmpdir/DEBIAN/postrm"
+
+    cp .config "$destdir/.config"
+    create_dir "$tmpdir/lib/modules/$version"
+    ln -s "/usr/src/linux-headers-$version" "$tmpdir/lib/modules/$version/build"
+}
+
+# Package kernel headers
+# Parameters:
+# $1 - PATH_PROJECT_DIR: absolute project path
+# $2 - SOURCE_kernel: kernel source path
+# $3 - CHIP_ARCH: chip architecture
+# $4 - PATH_TMP: temporary path
+# $5 - LINUX_CONFIG: kernel configuration
+# $6 - LINUX_BRANCH: kernel branch
+# $7 - BOARD_NAME: board name
+# $8 - OUTDIR_kernel_package: kernel package output directory
+# $9 - USE_CROSS_COMPILE: cross-compiler prefix
+# $10 - LINUX_GIT: kernel Git URL
+# $11 - TOOLCHAIN_FILE_NAME: toolchain file name
+# $12 - TOOLCHAIN_NAME_IN_APT: toolchain name in APT
+pack_kernel_headers() {
+    local PATH_PROJECT_DIR=$1
+    local SOURCE_kernel=$2
+    local CHIP_ARCH=$3
+    local PATH_TMP=$4
+    local LINUX_CONFIG=$5
+    local LINUX_BRANCH=$6
+    local BOARD_NAME=$7
+    local OUTDIR_kernel_package=$8
+    local USE_CROSS_COMPILE=$9
+    local LINUX_GIT=${10}
+    local TOOLCHAIN_FILE_NAME=${11}
+    local TOOLCHAIN_NAME_IN_APT=${12}
+
+    local part_name="kernel-headers"
+
+    local TMP_KERNEL_DEB=$(_gen_tmp_package_dir "$part_name" "$PATH_TMP" "$LINUX_CONFIG" "$LINUX_BRANCH")
+
+    local SOURCE_kernel_CLEAN="${SOURCE_kernel}-clean"
+    if [ -d "$SOURCE_kernel_CLEAN" ]; then
+        rm -r "$SOURCE_kernel_CLEAN"
+    fi
+    run_status "copy kernel" cp -r "$SOURCE_kernel" "$SOURCE_kernel_CLEAN"
+
+    if [ $CHIP_ARCH == "riscv64" ]; then
+        CHIP_ARCH="riscv"
+    fi
+
+    cd "$SOURCE_kernel_CLEAN"
+    run_status "make the kernel clean" make clean CROSS_COMPILE="$USE_CROSS_COMPILE" ARCH="$CHIP_ARCH"
+
+    cd "$SOURCE_kernel_CLEAN"
+    local version=$(get_linux_version $SOURCE_kernel_CLEAN)
+    local destdir="$TMP_KERNEL_DEB/usr/src/linux-headers-$version"
+    create_dir "$destdir"
+    create_dir debian
+
+    cd "$SOURCE_kernel_CLEAN"
+    make clean CROSS_COMPILE="$USE_CROSS_COMPILE" ARCH="$CHIP_ARCH"
+    generate_kernel_headers "$TMP_KERNEL_DEB" "$CHIP_ARCH" "$LINUX_GIT" "$LINUX_BRANCH" \
+        "$LINUX_CONFIG" "$TOOLCHAIN_FILE_NAME" "$TOOLCHAIN_NAME_IN_APT"
+
+    _pack_as_kernel_deb "$TMP_KERNEL_DEB" "$part_name" "linux kernel header files" \
+        "$BOARD_NAME" "$LINUX_BRANCH" "$CHIP_ARCH" "$PATH_PROJECT_DIR" "$SOURCE_kernel_CLEAN" "$OUTDIR_kernel_package"
+}

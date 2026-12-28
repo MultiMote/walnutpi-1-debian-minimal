@@ -1,0 +1,44 @@
+# Clean Debian 12 (bookworm) server rootfs for WalnutPi ZeroW / 1B / CM1.
+# Only runtime packages required for a headless system and on-board hardware.
+# No X11, no desktop environment, no Qt/GTK, no browser, no Chinese fonts.
+
+# Base system, console and administration
+ca-certificates
+locales
+tzdata
+sudo
+openssh-server
+bash-completion
+vim-tiny
+wget
+curl
+systemd-timesyncd
+
+# Networking (Wi-Fi, Ethernet, Bluetooth is installed from local .deb below)
+network-manager
+net-tools
+iw
+wireless-tools
+rfkill
+iproute2
+
+# Storage / image maintenance
+parted
+fdisk
+e2fsprogs
+dosfstools
+
+# Hardware support: I2C, SPI/UART, USB, audio, IR, device tree and boot
+i2c-tools
+usbutils
+alsa-utils
+ir-keytable
+u-boot-tools
+initramfs-tools
+device-tree-compiler
+
+# Temporary build tools needed by the hcitools package postinst (make install).
+# They are purged from the final image by apt-del.
+gcc
+make
+libc6-dev

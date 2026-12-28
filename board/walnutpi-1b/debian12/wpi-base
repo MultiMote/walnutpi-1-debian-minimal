@@ -1,0 +1,19 @@
+# Hardware/board support packages, vendored in ./packages/ and installed
+# WITHOUT adding apt.walnutpi.com to the image's apt sources.
+#
+# Deliberately NOT included:
+#   map-device  (provides map_device.service / 99-dev-pi.rules behaviour)
+#   wpi-user    (installs /etc/udev/rules.d/99-dev-pi.rules and replaces dotfiles)
+#   any desktop/Qt/X11/welcome/OTA/start-script packages
+bluez_666.6.66-1+deb12u1_arm64.deb
+conf-h616-audio_1.0.0_all.deb
+disable-wifi-random_1.0.0_all.deb
+hcitools_1.1.0_all.deb
+initramfs-tools-hook_1.0.0_all.deb
+service-aw859-bluetooth_1.0.0_all.deb
+service-disable-fbcon_1.1.1_all.deb
+service-h616-conf-thermal-trip_1.0._all.deb
+service-resize-part_1.0.2_all.deb
+service-w1b-dis-mmc2_1.0.0_all.deb
+set-device_2.0.0_all.deb
+set-lcd_1.6.3_all.deb

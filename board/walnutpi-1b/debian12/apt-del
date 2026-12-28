@@ -1,0 +1,4 @@
+# Build-time only packages; removed before the final image is assembled.
+gcc
+make
+libc6-dev
