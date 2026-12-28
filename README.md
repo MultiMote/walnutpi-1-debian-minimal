@@ -56,6 +56,18 @@ final image is assembled.
   `libssl-dev`, `libelf-dev`, `libncurses-dev`, `dwarves`, and the usual
   kernel build dependencies
 
+Install the host dependencies on Debian/Ubuntu:
+
+```shell
+sudo apt update
+sudo apt install -y \
+  whiptail bc wget gpg debootstrap qemu-user-static kpartx parted \
+  dosfstools device-tree-compiler u-boot-tools gcc-aarch64-linux-gnu \
+  gcc-arm-none-eabi cmake debian-archive-keyring curl git bison flex swig \
+  libssl-dev libelf-dev libncurses-dev dwarves make build-essential gawk \
+  python3 python3-dev python3-setuptools xz-utils
+```
+
 ## Build
 
 Interactive build:
