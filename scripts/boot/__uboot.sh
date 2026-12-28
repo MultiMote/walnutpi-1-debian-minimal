@@ -62,7 +62,20 @@ compile_uboot() {
     local dirname="${PATH_SOURCE}/$(basename "$UBOOT_GIT" .git)-$UBOOT_BRANCH"
     clone_branch $UBOOT_GIT $UBOOT_BRANCH $dirname
     cd $dirname
-    
+
+    # SWIG 4.3+ changed SWIG_Python_AppendOutput to take an extra argument.
+    # The version-independent SWIG_AppendOutput macro works with both old and
+    # new SWIG releases (same fix as newer upstream U-Boot).
+    local pylibfdt_dir="scripts/dtc/pylibfdt"
+    if [ -f "$pylibfdt_dir/libfdt.i_shipped" ]; then
+        sed -i 's/SWIG_Python_AppendOutput(/SWIG_AppendOutput(/g' \
+            "$pylibfdt_dir/libfdt.i_shipped"
+        rm -f "$pylibfdt_dir/libfdt.i" \
+              "$pylibfdt_dir/libfdt_wrap.c" \
+              "$pylibfdt_dir/_libfdt.so" \
+              "$pylibfdt_dir/libfdt.py"
+    fi
+
     make $UBOOT_CONFIG
     
     # If ATF_PLAT is provided, build with the BL31 parameter; otherwise build directly with CROSS_COMPILE

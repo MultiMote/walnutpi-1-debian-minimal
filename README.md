@@ -52,7 +52,9 @@ final image is assembled.
   and the Debian base rootfs
 - Host packages: `whiptail`, `bc`, `debootstrap`, `qemu-user-static`,
   `kpartx`, `parted`, `dosfstools`, `device-tree-compiler`, `u-boot-tools`,
-  `gcc-aarch64-linux-gnu`, and the usual kernel build dependencies
+  `gcc-aarch64-linux-gnu`, `python3`, `python3-dev`, `python3-setuptools`,
+  `libssl-dev`, `libelf-dev`, `libncurses-dev`, `dwarves`, and the usual
+  kernel build dependencies
 
 ## Build
 

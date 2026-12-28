@@ -27,6 +27,7 @@ RUN apt-get update && \
     make \
     python3 \
     python3-dev \
+    python3-setuptools \
     python3-pip \
     sudo \
     libpam-runtime \

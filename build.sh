@@ -123,7 +123,7 @@ fi
 if [ ! -d "${FLAG_DIR_NO_FIRST}" ]; then
     apt update
     exit_if_last_error
-    apt install -y gcc-arm-none-eabi cmake debian-archive-keyring qemu-user-static curl debootstrap kpartx git bison flex swig libssl-dev device-tree-compiler u-boot-tools make python3 python3-dev parted dosfstools gcc-aarch64-linux-gnu
+    apt install -y gcc-arm-none-eabi cmake debian-archive-keyring qemu-user-static curl debootstrap kpartx git bison flex swig libssl-dev libelf-dev libncurses-dev dwarves device-tree-compiler u-boot-tools make python3 python3-dev python3-setuptools parted dosfstools gcc-aarch64-linux-gnu
     exit_if_last_error
     mkdir -p "${FLAG_DIR_NO_FIRST}"
 fi
