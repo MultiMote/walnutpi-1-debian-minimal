@@ -13,7 +13,7 @@ fdtfile_emmc=sun50i-h616-walnutpi-1b-emmc
 console_display=enable
 
 ## Auto-login for on-screen terminal
-autologin=enable
+# autologin=enable
 
 ##  Select the serial port to use as terminal
 console_uart=uart0
