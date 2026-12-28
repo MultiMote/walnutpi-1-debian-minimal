@@ -12,6 +12,8 @@ RUN apt-get update && \
     cmake \
     debian-archive-keyring \
     curl \
+    wget \
+    gpg \
     whiptail \
     bc \
     qemu-user-static \

@@ -50,7 +50,7 @@ final image is assembled.
 - Debian/Ubuntu host with root privileges (or use `docker.sh`)
 - Network access to GitHub and `deb.debian.org` for boot, kernel, firmware,
   and the Debian base rootfs
-- Host packages: `whiptail`, `bc`, `debootstrap`, `qemu-user-static`,
+- Host packages: `whiptail`, `bc`, `wget`, `gpg`, `debootstrap`, `qemu-user-static`,
   `kpartx`, `parted`, `dosfstools`, `device-tree-compiler`, `u-boot-tools`,
   `gcc-aarch64-linux-gnu`, `python3`, `python3-dev`, `python3-setuptools`,
   `libssl-dev`, `libelf-dev`, `libncurses-dev`, `dwarves`, and the usual

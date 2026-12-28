@@ -17,9 +17,9 @@ source "${ROOT_DIR}/scripts/__menu.sh"
 source "${SCRIPT_DIR}/__make_prepare.sh"
 source "${SCRIPT_DIR}/__make_image.sh"
 
-readonly IMAGE_FLAG_NO_SCREEN_DISPLAY=$OPT_NO
-readonly IMAGE_FLAG_DISK_RAED_ONLY=$OPT_NO
-readonly PART1_SIZE=150
+IMAGE_FLAG_NO_SCREEN_DISPLAY=$OPT_NO
+IMAGE_FLAG_DISK_RAED_ONLY=$OPT_NO
+PART1_SIZE=150
 
 # $1 - OUTDIR_boot_package: Boot package output directory
 # $2 - OUTDIR_kernel_package: Kernel package output directory

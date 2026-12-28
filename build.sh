@@ -11,7 +11,7 @@ ENTER_boot_rebuild_flag=$OPT_user_no_choose
 ENTER_kernel_rebuild_flag=$OPT_user_no_choose
 ENTER_os_ver=$OPT_user_no_choose
 ENTER_rootfs_type=$OPT_user_no_choose
-ENTER_img_file=$OPT_user_no_choose
+ENTER_img_file=""
 
 START_DATE=$(date)
 LOG_START_TIME=$(date +%m-%d_%H:%M)
@@ -123,7 +123,7 @@ fi
 if [ ! -d "${FLAG_DIR_NO_FIRST}" ]; then
     apt update
     exit_if_last_error
-    apt install -y gcc-arm-none-eabi cmake debian-archive-keyring qemu-user-static curl debootstrap kpartx git bison flex swig libssl-dev libelf-dev libncurses-dev dwarves device-tree-compiler u-boot-tools make python3 python3-dev python3-setuptools parted dosfstools gcc-aarch64-linux-gnu
+    apt install -y gcc-arm-none-eabi cmake debian-archive-keyring qemu-user-static curl wget gpg debootstrap kpartx git bison flex swig libssl-dev libelf-dev libncurses-dev dwarves device-tree-compiler u-boot-tools make python3 python3-dev python3-setuptools parted dosfstools gcc-aarch64-linux-gnu whiptail bc
     exit_if_last_error
     mkdir -p "${FLAG_DIR_NO_FIRST}"
 fi
