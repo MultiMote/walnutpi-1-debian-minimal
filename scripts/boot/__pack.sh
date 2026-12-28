@@ -2,6 +2,31 @@
 
 readonly BOOT_DEB_DIR="${PATH_PROJECT_DIR}/scripts/boot/deb"
 
+# Safely read a key=value entry from config.txt without executing it as shell.
+# $1: config file path
+# $2: key name
+_config_value() {
+    local file=$1
+    local key=$2
+    awk -v key="$key" '
+        /^[[:space:]]*#/ { next }
+        {
+            line = $0
+            sub(/^[[:space:]]+/, "", line)
+            pos = index(line, "=")
+            if (pos == 0) next
+            k = substr(line, 1, pos - 1)
+            sub(/[[:space:]]+$/, "", k)
+            if (k != key) next
+            v = substr(line, pos + 1)
+            sub(/^[[:space:]]+/, "", v)
+            sub(/[[:space:]]+$/, "", v)
+            val = v
+        }
+        END { print val }
+    ' "$file"
+}
+
 _pack_as_boot_deb(){
     local path_package=$1
     local part_name=$2
@@ -21,8 +46,8 @@ _pack_as_boot_deb(){
     fi
     
     # Read version information
-    source ${ENTER_board_name}/config.txt
-    local deb_version="$version"
+    local deb_version
+    deb_version=$(_config_value "${ENTER_board_name}/config.txt" "version")
     
     cd $path_package
     local size=$(du -sk --exclude=DEBIAN . | cut -f1)
@@ -73,7 +98,7 @@ pack_config_txt() {
     cp ${BOOT_DEB_DIR}/config-txt-postinst.sh $postinst_file
     chmod 755 $postinst_file
     
-    source ${ENTER_board_name}/config.txt
+    # BOARD_NAME, SYTERKIT_BRANCH and UBOOT_BRANCH come from board.conf
     local BOARD_NAME_VAR="$BOARD_NAME"
     local SYTERKIT_BRANCH_VAR="$SYTERKIT_BRANCH"
     local UBOOT_BRANCH_VAR="$UBOOT_BRANCH"
@@ -122,8 +147,7 @@ pack_boot_bin() {
     cp ${BOOT_DEB_DIR}/boot-postinst.sh $postinst_file
     chmod 755 $postinst_file
     
-    # Read BOARD_NAME, SYTERKIT_BRANCH, UBOOT_BRANCH from config.txt
-    source ${ENTER_board_name}/config.txt
+    # BOARD_NAME, SYTERKIT_BRANCH and UBOOT_BRANCH come from board.conf
     local BOARD_NAME_VAR="$BOARD_NAME"
     local SYTERKIT_BRANCH_VAR="$SYTERKIT_BRANCH"
     local UBOOT_BRANCH_VAR="$UBOOT_BRANCH"
